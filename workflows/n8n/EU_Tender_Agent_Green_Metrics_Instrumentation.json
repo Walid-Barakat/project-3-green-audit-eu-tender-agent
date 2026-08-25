@@ -1,0 +1,188 @@
+{
+  "name": "EU Tender Agent - Green Metrics Instrumentation Template",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "eu-tender-green-metrics",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "f1c85414-10be-4c2e-9cf7-2ed478fa3011",
+      "name": "Webhook - Green Metrics Intake",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [-760, -120],
+      "webhookId": "eu-tender-green-metrics-template"
+    },
+    {
+      "parameters": {},
+      "id": "75e4654e-79db-4d98-a12f-3ae5f0336733",
+      "name": "Manual Trigger - Safe Test",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [-760, 120]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { run_id: 'run-2026-08-25-001', tender_id: 'example-tender-id', stage: 'stage_8_decision', model: 'exact-provider-model-id', input_tokens: 4200, cached_input_tokens: 0, output_tokens: 850, llm_calls: 1, tool_calls: 0, retry_count: 0, cache_hits: 0, cache_misses: 1, completed_assessments: 1, cost_usd: 0.025, duration_ms: 8200, region: 'unknown', prompt_version: 'decision-v1', evidence_hash: 'sha256-placeholder', measured_at: new Date().toISOString() } }];"
+      },
+      "id": "bfc236a4-aadf-47a3-8a11-d94487ca1e84",
+      "name": "Code - Generate Safe Sample",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-540, 120]
+    },
+    {
+      "parameters": {
+        "jsCode": "const source = $json.body && typeof $json.body === 'object' ? $json.body : $json;\nconst number = (value) => { const n = Number(value ?? 0); return Number.isFinite(n) && n >= 0 ? n : 0; };\nconst integer = (value) => Math.floor(number(value));\nconst measuredAt = source.measured_at || new Date().toISOString();\nreturn [{ json: { run_id: String(source.run_id || ''), tender_id: String(source.tender_id || ''), stage: String(source.stage || ''), model: String(source.model || 'unknown'), input_tokens: integer(source.input_tokens), cached_input_tokens: integer(source.cached_input_tokens), output_tokens: integer(source.output_tokens), llm_calls: integer(source.llm_calls), tool_calls: integer(source.tool_calls), retry_count: integer(source.retry_count), cache_hits: integer(source.cache_hits), cache_misses: integer(source.cache_misses), completed_assessments: integer(source.completed_assessments), cost_usd: number(source.cost_usd), duration_ms: number(source.duration_ms), region: String(source.region || 'unknown'), prompt_version: String(source.prompt_version || 'unknown'), evidence_hash: String(source.evidence_hash || 'unknown'), measured_at: measuredAt } }];"
+      },
+      "id": "9378b660-2bd6-45a1-93fa-36317a7a0bca",
+      "name": "Code - Normalize Metrics",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-300, -20]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "76a5eedf-098c-4756-af9b-20fb2b3aeeb6",
+              "leftValue": "={{ $json.completed_assessments }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            },
+            {
+              "id": "1eefab21-54bf-4a3f-9a7f-bd4ebd40a867",
+              "leftValue": "={{ $json.run_id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "3941693a-b477-487e-998f-d78708a1a81d",
+              "leftValue": "={{ $json.tender_id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "72a7f65f-54aa-4309-80b7-e4e84656d52d",
+      "name": "IF - Valid Completed Functional Unit",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [-60, -20]
+    },
+    {
+      "parameters": {
+        "jsCode": "const x = $json;\nconst r = Math.max(1, Number(x.completed_assessments));\nconst totalTokens = Number(x.input_tokens) + Number(x.output_tokens);\nconst effectiveInput = Math.max(0, Number(x.input_tokens) - Number(x.cached_input_tokens));\nconst cacheRequests = Number(x.cache_hits) + Number(x.cache_misses);\nconst cacheHitRate = cacheRequests > 0 ? Number(x.cache_hits) / cacheRequests : 0;\nreturn [{ json: { ...x, functional_unit: 'completed_tender_assessment_package', total_tokens: totalTokens, effective_input_tokens: effectiveInput, cache_hit_rate: cacheHitRate, tokens_per_R: totalTokens / r, llm_calls_per_R: Number(x.llm_calls) / r, tool_calls_per_R: Number(x.tool_calls) / r, retries_per_R: Number(x.retry_count) / r, cost_per_R_usd: Number(x.cost_usd) / r, duration_ms_per_R: Number(x.duration_ms) / r, evidence_status: x.region === 'unknown' ? 'operational_proxy_region_unknown' : 'operational_proxy_region_reported', record_key: [x.run_id, x.tender_id, x.stage, x.prompt_version, x.evidence_hash].join(':') } }];"
+      },
+      "id": "41328fc8-4d00-4f82-975f-0a4b148ac269",
+      "name": "Code - Build Audit Record",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [200, -100]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { accepted: true, message: 'Green metrics record normalized. Connect this output to an approved durable store.', record: $json } }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "108432fb-1e5b-4127-8a10-50813462f2ad",
+      "name": "Respond - Accepted Metrics",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [460, -100]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { accepted: false, error: 'A completed metrics record requires non-empty run_id and tender_id and completed_assessments greater than zero.', received: $json } }}",
+        "options": {
+          "responseCode": 422
+        }
+      },
+      "id": "e77aa615-35c2-4639-a766-4348b9254eb3",
+      "name": "Respond - Validation Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [200, 100]
+    },
+    {
+      "parameters": {
+        "content": "## Green Software Evidence Boundary\nThis template records operational efficiency proxies per completed tender assessment. It does not calculate energy, embodied emissions, or certified SCI. Keep it inactive until storage, security, and main-workflow integration are reviewed.",
+        "height": 220,
+        "width": 420,
+        "color": 5
+      },
+      "id": "f2035e27-eab8-409f-9aad-03228dd630fc",
+      "name": "Note - Evidence Boundary",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-300, -330]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook - Green Metrics Intake": {
+      "main": [[{ "node": "Code - Normalize Metrics", "type": "main", "index": 0 }]]
+    },
+    "Manual Trigger - Safe Test": {
+      "main": [[{ "node": "Code - Generate Safe Sample", "type": "main", "index": 0 }]]
+    },
+    "Code - Generate Safe Sample": {
+      "main": [[{ "node": "Code - Normalize Metrics", "type": "main", "index": 0 }]]
+    },
+    "Code - Normalize Metrics": {
+      "main": [[{ "node": "IF - Valid Completed Functional Unit", "type": "main", "index": 0 }]]
+    },
+    "IF - Valid Completed Functional Unit": {
+      "main": [
+        [{ "node": "Code - Build Audit Record", "type": "main", "index": 0 }],
+        [{ "node": "Respond - Validation Error", "type": "main", "index": 0 }]
+      ]
+    },
+    "Code - Build Audit Record": {
+      "main": [[{ "node": "Respond - Accepted Metrics", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Berlin",
+    "saveManualExecutions": true,
+    "saveExecutionProgress": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all"
+  },
+  "versionId": "08917c52-f9c9-4ef2-9692-4dd2089417a6",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "id": "greenMetricsInstrumentationTemplate",
+  "tags": []
+}
+

@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://i-atwork.example/schemas/eu-tender-green-metrics.schema.json",
+  "title": "EU Tender Agent Green Metrics Payload",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "run_id",
+    "tender_id",
+    "stage",
+    "completed_assessments"
+  ],
+  "properties": {
+    "run_id": { "type": "string", "minLength": 1 },
+    "tender_id": { "type": "string", "minLength": 1 },
+    "stage": { "type": "string", "minLength": 1 },
+    "model": { "type": "string", "default": "unknown" },
+    "input_tokens": { "type": "integer", "minimum": 0, "default": 0 },
+    "cached_input_tokens": { "type": "integer", "minimum": 0, "default": 0 },
+    "output_tokens": { "type": "integer", "minimum": 0, "default": 0 },
+    "llm_calls": { "type": "integer", "minimum": 0, "default": 0 },
+    "tool_calls": { "type": "integer", "minimum": 0, "default": 0 },
+    "retry_count": { "type": "integer", "minimum": 0, "default": 0 },
+    "cache_hits": { "type": "integer", "minimum": 0, "default": 0 },
+    "cache_misses": { "type": "integer", "minimum": 0, "default": 0 },
+    "completed_assessments": { "type": "integer", "minimum": 0 },
+    "cost_usd": { "type": "number", "minimum": 0, "default": 0 },
+    "duration_ms": { "type": "number", "minimum": 0, "default": 0 },
+    "region": { "type": "string", "default": "unknown" },
+    "prompt_version": { "type": "string", "default": "unknown" },
+    "evidence_hash": { "type": "string", "default": "unknown" },
+    "measured_at": { "type": "string", "format": "date-time" }
+  }
+}
+
